@@ -7,13 +7,18 @@
         "db:generate": "drizzle-kit generate",
         "db:migrate": "drizzle-kit migrate",
         "db:push": "drizzle-kit push",
-        "db:studio": "drizzle-kit studio"
+        "db:studio": "drizzle-kit studio",
+        "db:reset": "bun src/db/reset.ts",
+        "db:seed": "bun src/db/seed.ts"
     },
     "dependencies": {
+        "@hono/zod-validator": "^0.8.0",
         "@neondatabase/serverless": "^1.1.0",
         "dotenv": "^17.4.2",
         "drizzle-orm": "^0.45.2",
-        "hono": "^4.8.10"
+        "drizzle-seed": "^0.3.1",
+        "hono": "^4.8.10",
+        "zod": "^4.4.3"
     },
     "devDependencies": {
         "@types/node": "^20.11.17",
