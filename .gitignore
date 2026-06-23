@@ -36,3 +36,11 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+
+# Docs
+docs/
+
+# Agent tooling (local)
+.agents/
+.claude/
+skills-lock.json
