@@ -1,50 +1,83 @@
+@import "tailwindcss";
+
+/*
+ * Design system adapted from dina.so: light #f8f9fb canvas, white rounded
+ * tiles (28px), restrained #6f5cff brand accent, muted blue-greys, soft
+ * shadows, glassy surfaces, and gentle ease-out motion. Typeface is Space
+ * Grotesk (per request) rather than dina's Apple system stack.
+ */
+@theme {
+    --font-sans:
+        var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-muted: var(--muted);
+    --color-subtle: var(--subtle);
+    --color-surface: var(--surface);
+    --color-border: var(--border);
+    --color-accent: var(--accent);
+
+    --radius-tile: 28px;
+
+    --shadow-card: var(--shadow-card-rest);
+    --shadow-card-hover: var(--shadow-card-raised);
+
+    /* dina's gentle ease-out-quad for entrances. */
+    --ease-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
 :root {
-    --background: #ffffff;
-    --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --background: #0a0a0a;
-        --foreground: #ededed;
-    }
-}
-
-html,
-body {
-    max-width: 100vw;
-    overflow-x: hidden;
+    color-scheme: light;
+    --background: #f8f9fb;
+    --foreground: #282a30; /* dina text-primary */
+    --muted: #6f6e77; /* dina text-tertiary */
+    --subtle: #808399; /* dina blue-grey subhead */
+    --surface: #ffffff;
+    --border: rgba(40, 42, 48, 0.08);
+    --accent: #6f5cff; /* dina brand-primary */
+    --shadow-card-rest:
+        0 1px 3px rgba(16, 24, 40, 0.05), 0 1px 2px -1px rgba(16, 24, 40, 0.05);
+    --shadow-card-raised:
+        0 6px 18px -10px rgba(16, 24, 40, 0.1),
+        0 1px 3px -1px rgba(16, 24, 40, 0.05);
 }
 
 body {
-    color: var(--foreground);
     background: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
 }
 
-* {
-    box-sizing: border-box;
-    padding: 0;
-    margin: 0;
-}
-
-a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.imgDark {
-    display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-    html {
-        color-scheme: dark;
+/* Entrance: rise + fade. Only transform/opacity (GPU), gentle ease-out. */
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
     }
-
-    .imgLight {
-        display: none;
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
-    .imgDark {
-        display: unset;
+}
+
+@keyframes fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.animate-rise {
+    animation: rise 560ms var(--ease-quad) both;
+}
+
+/* Reduced motion: keep the fade for comprehension, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+    .animate-rise {
+        animation: fade 320ms ease both;
     }
 }
