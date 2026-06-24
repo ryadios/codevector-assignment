@@ -1,126 +1,101 @@
-# Turborepo + Hono starter
+# Products API: keyset-paginated catalogue (CodeVector take-home)
 
-## What's inside?
+**Live demo:** https://codevector-assignment-web.vercel.app/
 
-This Turborepo includes the following packages/apps:
+**Repo:** https://github.com/ryadios/codevector-assignment
 
-### Apps and Packages
+---
 
-- `api`: a [Hono](https://hono.dev/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## What it does
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+- Browse ~200,000 products, newest first
+- Filter by category
+- Fast pagination that stays correct while data changes, with no duplicates or skipped rows when products are added or updated mid-browse
 
-### Utilities
+## Tech stack
 
-This Turborepo has some additional tools already setup for you:
+| Layer | Choice |
+|---|---|
+| Runtime / pkg manager | Bun |
+| API | Hono |
+| ORM | Drizzle |
+| Database | PostgreSQL (Neon) |
+| Tooling | Biome, Turborepo monorepo |
+| UI (bonus) | Next.js (`apps/web`) |
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+---
 
-### Build
+## Getting started
 
-To build all apps and packages, run the following command:
+```bash
+# 1. install
+bun install
 
-```
-cd my-turborepo
+# 2. configure env  (apps/api/.env)
+#    DATABASE_URL="postgresql://..."   your Neon connection string
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
+# 3. apply schema + indexes
+cd apps/api
+bun run db:migrate      # or db:push
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
+# 4. seed 200k products
+bun run db:seed
 
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+# 5. run the API
+bun run dev             # http://localhost:3000
 ```
 
-### Develop
+---
 
-To develop all apps and packages, run the following commands:
+## API
 
-```
-cd my-turborepo
-vc link --repo # Connect your repository to Vercel
+### `GET /products`
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
+| Query param | Type | Default | Notes |
+|---|---|---|---|
+| `limit` | number | 20 | clamped to 1-100 |
+| `category` | string | none | optional exact-match filter |
+| `cursor` | string | none | opaque token from the previous response; omit for page 1 |
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
+**Response**
 
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
+```jsonc
+{
+  "data": [ /* products, newest first */ ],
+  "nextCursor": "eyJjcmVhdGVkX2F0Ijoi..."  // null when there are no more pages
+}
 ```
 
-### Remote Caching
+Pass the `nextCursor` from one response as the `cursor` of the next request. `nextCursor: null` means you've reached the end.
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+---
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+## Data model
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+`products`: `id` (bigint, identity PK), `name`, `category`, `price`, `created_at`, `updated_at`.
 
-```
-cd my-turborepo
+Indexes:
+- `(created_at DESC, id DESC)`: unfiltered newest-first browse
+- `(category, created_at DESC, id DESC)`: filtered newest-first browse
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
+---
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
+## Short note
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
+### What I chose and why
 
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
+- Keyset (cursor) pagination instead of offset. The task needs results to stay correct while rows are added or updated, and offset shifts pages when that happens, producing duplicates or gaps. Keyset filters by the last row's value (`where (created_at, id) < cursor`), so writes elsewhere can't move the page. It's also faster at depth because it seeks through an index instead of scanning and discarding skipped rows.
+- Ordered by `created_at` descending with `id` as a tiebreaker. Many products share a timestamp, so ordering on `created_at` alone would skip or repeat rows at the ties; `id` is unique, so the boundary is exact. I used `created_at`, which never changes, rather than `updated_at`, so an update can't reorder a row mid-scroll.
+- Two composite indexes that match the sort order, `(created_at desc, id desc)` for the full list and `(category, created_at desc, id desc)` for the filtered list, so each page is an index seek rather than a sort over 200k rows.
+- The cursor is an opaque base64 token, and I fetch one extra row (`limit + 1`) to tell whether a next page exists instead of running a `count`.
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
+### What I'd improve with more time
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
+- Carry the raw timestamp in the cursor instead of `toISOString()`. JS `Date` is millisecond precision while Postgres timestamps are microsecond, so a row sitting exactly on a page boundary could in theory repeat or be skipped; keeping the value the database returned closes that gap.
+- Add backward pagination. The approach is forward-only right now; supporting a previous page means flipping the comparison and the order and reversing the rows, which keeps the same no-duplicate, no-skip guarantee in both directions.
 
-## Useful Links
+### How I used AI
 
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.com/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.com/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.com/docs/reference/configuration)
-- [CLI Usage](https://turborepo.com/docs/reference/command-line-reference)
+- I used it to think through keyset vs offset, draft the Drizzle query, and confirm how Postgres row-value comparison behaves.
+- It got the cursor key names inconsistent: it wrote `created_at` but read `createdAt`, which passed `undefined` into the query and returned a 500 on page 2. I reproduced it, traced it to the mismatch, fixed the read, and added a return type so the compiler catches that case next time.
+- I reviewed and finalised the code myself so I can explain and change it in the next round.

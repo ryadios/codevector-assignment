@@ -35,7 +35,7 @@ function decodeCursor(raw?: string): Cursor | undefined {
 
 const app = new Hono()
 
-app.use(logger())
+// app.use(logger())
 
 const health = await checkDatabaseConnection()
 if (health.connected) {
